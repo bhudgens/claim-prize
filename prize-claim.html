@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prize Claim Page</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            transition: background 0.5s ease;
+        }
+        .body-success {
+            background: linear-gradient(135deg, #28a745 0%, #20c997 100%) !important;
+        }
+        .card {
+            border: none;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 10px;
+            padding: 12px 30px;
+            font-size: 16px;
+            transition: transform 0.2s ease;
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            background: linear-gradient(135deg, #5a67d8 0%, #6b46c1 100%);
+        }
+        .form-control {
+            border-radius: 10px;
+            border: 2px solid #e9ecef;
+            transition: border-color 0.3s ease;
+        }
+        .form-control:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 0.2rem rgba(102, 126, 234, 0.25);
+        }
+        .success-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 40px;
+            text-align: center;
+            animation: fadeIn 0.5s ease;
+        }
+        .success-card h1 {
+            color: #28a745;
+            font-size: 3rem;
+            margin: 20px 0;
+        }
+        .checkmark {
+            font-size: 6rem;
+            color: #28a745;
+            animation: bounce 1s ease;
+        }
+        .prize {
+            font-size: 4rem;
+            font-weight: bold;
+            color: #28a745;
+            margin: 30px 0;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+        .error {
+            color: #dc3545;
+            font-size: 18px;
+            animation: shake 0.5s ease;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes bounce {
+            0%, 20%, 50%, 80%, 100% { transform: translateY(0); }
+            40% { transform: translateY(-10px); }
+            60% { transform: translateY(-5px); }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+            20%, 40%, 60%, 80% { transform: translateX(5px); }
+        }
+    </style>
+</head>
+<body class="d-flex align-items-center justify-content-center py-4">
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-6">
+                <div class="card shadow">
+                    <div class="card-body p-5">
+                        <h1 class="card-title text-center mb-4">🎉 Claim Your Prize</h1>
+                        <p class="text-center text-muted mb-4">Enter your JWT token from the prize server below:</p>
+                        <div class="mb-3">
+                            <input type="text" class="form-control form-control-lg" id="jwtInput" placeholder="Paste your JWT token here..." autocomplete="off">
+                        </div>
+                        <div class="d-grid">
+                            <button class="btn btn-primary btn-lg" onclick="validateToken()">Validate Token</button>
+                        </div>
+                        <div id="result" class="mt-4"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import * as jose from 'https://cdn.jsdelivr.net/npm/jose@4.14.4/dist/browser/index.js';
+
+        const publicKeyPem = `-----BEGIN PUBLIC KEY-----
+MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3TkQ8mEN6lbAQxUu8QmC
+lSNchRS7TWNWYwjTD56CvBFJtDVPIxRU36Yy75qBmud31teWT1Rl+fp241VR39m4
+AzrfxAh02Rm+LwziYbBxZRP0/OSWYfb+Hz5Auo117pijFqZUzXzJSS+pXkZB5nuW
+8RZBscfj7jnJ6CMl4QGe7RxOrcF5UTYs7QxFpeYPhXCYauEUE4XXDaHox2kyN2l+
+WTqoDKXQQh96ejpUX4B7MZNI+raFUyBoRw5puuFn5CIRhdaP6hZ+rqkKTi0TV9Rm
+R6oC5mfPLWcvNmoXpZ3vJaaD+7vBRbzqScsRTtlOfJ2pHX6KoU4x1pch5yreVv8y
+WwIDAQAB
+-----END PUBLIC KEY-----`;
+
+        window.validateToken = async function() {
+            const token = document.getElementById('jwtInput').value.trim();
+            if (!token) {
+                showResult('Please enter a JWT token.', 'error');
+                return;
+            }
+
+            try {
+                // Import the public key
+                const publicKey = await jose.importSPKI(publicKeyPem, 'RS256');
+
+                // Verify the JWT
+                const { payload } = await jose.jwtVerify(token, publicKey, {
+                    algorithms: ['RS256'],
+                });
+
+                // Check payload shape: must have prizeValue as number
+                if (typeof payload.prizeValue !== 'number') {
+                    throw new Error('Invalid token payload: missing or invalid prizeValue');
+                }
+
+                // Valid token
+                showSuccess(payload.prizeValue);
+
+                // Change URL to include token for sharing
+                const url = new URL(window.location);
+                url.searchParams.set('token', token);
+                window.history.pushState({}, '', url);
+
+            } catch (error) {
+                showError('Invalid token: ' + error.message);
+            }
+        };
+
+        function showSuccess(prizeValue) {
+            document.body.classList.add('body-success');
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = `
+                <div class="success-card">
+                    <div class="checkmark">✅</div>
+                    <h1>Congratulations!</h1>
+                    <div class="prize">$${prizeValue.toFixed(2)}</div>
+                </div>
+            `;
+        }
+
+        function showError(message) {
+            document.body.classList.remove('body-success');
+            const resultDiv = document.getElementById('result');
+            resultDiv.innerHTML = `<div class="alert alert-danger text-center" role="alert">Invalid token</div>`;
+        }
+
+        // Check URL for token on load
+        window.onload = function() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const token = urlParams.get('token');
+            if (token) {
+                document.getElementById('jwtInput').value = token;
+                window.validateToken();
+            }
+        };
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
